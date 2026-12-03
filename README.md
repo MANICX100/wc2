@@ -21,6 +21,36 @@ This projects contains three versions:
 * `wc2.c` is the full version in C, supporting Unicode
 * `wc2.js` is the version in JavaScript
 
+## Quick install
+
+Install `wc2` and set `wc2 -lwm` (lines, words, and UTF-8 characters) as the default `wc` command. When explicit flags (such as `-l` or `-c`) are passed, they are forwarded directly to `wc2`.
+
+### Linux (`doas`)
+
+Requires `curl` and a C compiler (`cc`, e.g. `gcc` or `clang`):
+
+```sh
+t=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/robertdavidgraham/wc2/master/wc2.c | cc -O2 -x c - -o "$t" && doas install -m 755 "$t" /usr/local/bin/wc2 && rm -f "$t" && for rc in ~/.bashrc ~/.zshrc; do [ -f "$rc" ] || continue; printf '\nwc() { (for a in "$@"; do case "$a" in -?*) exec wc2 "$@";; esac; done; exec wc2 -lwm "$@"); }\n' >> "$rc"; done
+```
+
+#### Alternative using `sudo`
+
+```sh
+t=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/robertdavidgraham/wc2/master/wc2.c | cc -O2 -x c - -o "$t" && sudo install -m 755 "$t" /usr/local/bin/wc2 && rm -f "$t" && for rc in ~/.bashrc ~/.zshrc; do [ -f "$rc" ] || continue; printf '\nwc() { (for a in "$@"; do case "$a" in -?*) exec wc2 "$@";; esac; done; exec wc2 -lwm "$@"); }\n' >> "$rc"; done
+```
+
+Open a new shell (or run `source ~/.bashrc` / `source ~/.zshrc`) to activate the `wc` wrapper. Use `/usr/bin/wc` (or `command wc`) to invoke the system `wc`.
+
+### Windows (PowerShell)
+
+Requires `gcc` (MinGW/MSYS2), `clang`, or MSVC `cl` (from a Visual Studio Developer PowerShell) on `PATH`. Installs `wc2.exe` and a `wc.cmd` wrapper to `%LOCALAPPDATA%\Programs\wc2`, adds it to your user `PATH`, and adds a `wc` function to your PowerShell `$PROFILE`:
+
+```powershell
+$d="$env:LOCALAPPDATA\Programs\wc2"; mkdir -Force $d | Out-Null; curl.exe -fsSL https://raw.githubusercontent.com/robertdavidgraham/wc2/master/wc2.c -o "$d\wc2.c"; if ($LASTEXITCODE) { throw "Download failed" }; if (Get-Command gcc -EA 0) { gcc -O2 "$d\wc2.c" -o "$d\wc2.exe" } elseif (Get-Command clang -EA 0) { clang -O2 "$d\wc2.c" -o "$d\wc2.exe" } elseif (Get-Command cl -EA 0) { cl /nologo /O2 "$d\wc2.c" "/Fe$d\wc2.exe" "/Fo$d\wc2.obj" } else { throw "Install gcc, clang, or MSVC (cl) first" }; if ($LASTEXITCODE) { throw "Build failed" }; Remove-Item -Force "$d\wc2.c","$d\wc2.obj" -EA 0; "@echo off`r`nsetlocal`r`nset `"a=%~1`"`r`nif defined a if `"%a:~0,1%`"==`"-`" if not `"%a%`"==`"-`" goto :raw`r`n`"%~dp0wc2.exe`" -lwm %*`r`nexit /b %ERRORLEVEL%`r`n:raw`r`n`"%~dp0wc2.exe`" %*" | Set-Content -Encoding ASCII "$d\wc.cmd"; $p=[Environment]::GetEnvironmentVariable('Path','User'); if (($p -split ';') -notcontains $d) { [Environment]::SetEnvironmentVariable('Path', (("$p".TrimEnd(';'),$d | Where-Object { $_ }) -join ';'), 'User') }; if (($env:Path -split ';') -notcontains $d) { $env:Path="$d;$env:Path" }; mkdir -Force (Split-Path $PROFILE) | Out-Null; Add-Content $PROFILE 'function wc { $a = if ($args -match ''^-.'') { $args } else { @(''-lwm'') + $args }; if ($MyInvocation.ExpectingInput) { $input | wc2 @a } else { wc2 @a } }'
+```
+
+Open a new PowerShell or Command Prompt window so the updated `PATH` and `$PROFILE` take effect everywhere.
+
 ## The basic algorithm
 
 The algorithm reads input and passes each byte one at a time
@@ -231,4 +261,3 @@ is faster.
 
 To test this, the `wc2.c` program has an option `-P` that makes this
 small change, to test the difference in speed.
-
